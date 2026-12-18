@@ -29,7 +29,6 @@ tbody tr:hover td{background:#23303f}tfoot td{position:sticky;bottom:0;backgroun
  <label>Meta de caza <input id="mc" type="number" min="1" value="2"> pts</label>
  <label>Meta de compra <input id="mp" type="number" min="0" value="0"> pts <small>(0 = no cuenta)</small></label>
  <label>Bajar con <input id="f" type="number" min="1" value="3"> días seguidos sin cumplir</label>
- <button id="c">Copiar nombres visibles</button><span id="o" role="status"></span>
 </div>
 <div class="k" id="k"></div>
 <div class="b s" id="s" aria-label="Seguimiento"></div>
@@ -124,6 +123,5 @@ for(const i of['d','m'])$(i).onchange=ver;for(const i of['q','f','mc','mp'])$(i)
 // Recordar metas en este navegador.
 for(const i of['mc','mp','f']){try{const v=localStorage.getItem('stk.'+i);if(v!==null)$(i).value=v}catch{}
  $(i).addEventListener('change',()=>{try{localStorage.setItem('stk.'+i,$(i).value)}catch{}})}
-$('c').onclick=async()=>{try{await navigator.clipboard.writeText(vis.join('\n'));$('o').textContent=`Copiados: ${vis.length}`}catch{$('o').textContent='Copia la lista: '+vis.join(', ')}};
 ver();
 </script></html>
