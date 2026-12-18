@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>STK Bank · Cacería</title><meta name="robots" content="noindex,nofollow"><meta name="claude:search" content="Panel del gremio con el historial diario de cacería y compras de cada miembro, más rango, poder y bajas. Tiene una tabla ordenable, una vista por día con quién cumplió, un detector de inactivos, un registro de altas, bajas y cambios de nombre, y un resumen semanal en correos cortos. Parecido a una hoja de asistencia o tablero de un clan.">
+<title>STK Bank · Cacería</title><meta name="robots" content="noindex,nofollow"><meta name="claude:search" content="Panel del gremio con el historial diario de cacería y compras de cada miembro, más rango, poder y bajas. Tiene una tabla ordenable, una vista por día con quién cumplió, un detector de inactivos, un registro de altas, bajas y cambios de nombre, y mensajes cortos para el gremio. Parecido a una hoja de asistencia o tablero de un clan.">
 <style>
 :root{color-scheme:dark;--f:#15171b;--p:#1e2126;--l:#30343c;--t:#e7e9ec;--s:#a2a9b4;--a:#5aa9f0;--ok:#6ccb8a;--no:#ee8a8a;--am:#e8c46a}
 *{box-sizing:border-box}body{font:14px system-ui,"Segoe UI";background:var(--f);color:var(--t);margin:0;padding:20px 24px;height:100vh;display:flex;flex-direction:column;gap:12px}
@@ -23,14 +23,14 @@ tbody tr:hover td{background:#23303f}tfoot td{position:sticky;bottom:0;backgroun
 .sg,.mg{display:none}body[data-v=gremio] .sg{display:flex}body[data-v=gremio] .sc,body[data-v=mov] .sc,body[data-v=msg] .sc,body[data-v=msg] .sp{display:none}
 body[data-v=msg] .w,body[data-v=msg] .k,body[data-v=msg] #s{display:none}body[data-v=msg] .mg{display:flex}
 .mg{flex-direction:column;gap:14px;overflow:auto;flex:1}.mg p{margin:0;color:var(--s);max-width:70ch}
-.cs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.cs{display:flex;flex-direction:column;gap:12px;max-width:560px}
 .c{background:var(--p);border:1px solid var(--l);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .c h3{margin:0;font-size:14px;color:var(--s);font-weight:600}.c textarea{resize:vertical;min-height:140px;background:var(--f);line-height:1.45}
 </style>
 <body data-v="detalle">
 <header><h1>STK Bank · Cacería</h1><span id="r"></span></header>
 <div class="b">
- <button class="v" data-v="detalle">Detalle</button><button class="v" data-v="historial">Historial por día</button><button class="v" data-v="gremio">Gremio</button><button class="v" data-v="mov">Movimientos</button><button class="v" data-v="msg">Mensaje semanal</button>
+ <button class="v" data-v="detalle">Detalle</button><button class="v" data-v="historial">Historial por día</button><button class="v" data-v="gremio">Gremio</button><button class="v" data-v="mov">Movimientos</button><button class="v" data-v="msg">Mensajes</button>
  <label class="sp">Periodo <select id="d"></select></label>
  <label class="sc">Mostrar <select id="m"><option value="todos">Todos<option value="si">Cumplieron caza<option value="no">No cumplieron caza<option value="cero">Con 0 de caza<option value="compra">Solo cumplieron por compra<option value="r0">Al día (cumplió el último día)<option value="r1">1 día seguido sin cumplir<option value="r2">2 días seguidos sin cumplir<option value="r3">3 o más días seguidos sin cumplir<option value="bajar">Sugeridos para bajar</select></label>
  <input id="q" class="sp" type="search" placeholder="Buscar nombre o ID" aria-label="Buscar nombre o ID">
@@ -39,7 +39,7 @@ body[data-v=msg] .w,body[data-v=msg] .k,body[data-v=msg] #s{display:none}body[da
  <label>Bajar con <input id="f" type="number" min="1" value="3"> días seguidos sin cumplir</label>
 </div>
 <div class="b sg">
- <label>Inactivo con <input id="ni" type="number" min="1" value="3"> días sin cazar ni cambiar su poder</label>
+ <label>Inactivo con <input id="ni" type="number" min="1" value="2"> días sin cazar ni cambiar su poder</label>
  <label>Avisar si pierde <input id="cp" type="number" min="1" value="10">% o más de poder en un día</label>
 </div>
 <div class="k" id="k"></div>
@@ -222,21 +222,24 @@ function ver(){
 function correos(titulo,lineas){
  const out=[];for(let i=0;i<Math.max(1,lineas.length);i+=5)out.push([titulo+(i?' (sigue)':''),...lineas.slice(i,i+5)]);return out}
 const enLineas=(nombres,porLinea=3)=>{const r=[];for(let i=0;i<nombres.length;i+=porLinea)r.push(nombres.slice(i,i+porLinea).join(', '));return r};
+// Correos de maximo 6 lineas (limite del juego). Solo caceria; sin compras.
+// "Desconectados" y "En peligro de expulsion" solo salen si hay alguien en la lista.
 function mensaje(){
- const sem=cerrados.slice(-7);
- if(!sem.length){$('mg').append(el('p','Todavía no hay días completos para armar el resumen.'));return}
- const rango=`${fd(sem[0])} al ${fd(sem.at(-1))}`,ms=miembros(sem).filter(j=>j.id!=='0'),mg=diasG.length?miembrosG(sem):[];
- $('r').textContent=`Semana ${rango} · ${sem.length} día${sem.length>1?'s':''} completo${sem.length>1?'s':''}`;
- const top=ms.filter(j=>j.puntos>0).sort((a,b)=>b.puntos-a.puntos).slice(0,5).map((j,i)=>`${i+1}. ${j.nombre} - ${num(j.puntos)} pts`);
- const crec=mg.filter(j=>j.dpoder>0).sort((a,b)=>b.dpoder-a.dpoder).slice(0,5).map((j,i)=>`${i+1}. ${j.nombre} ${big(j.dpoder,1)}`);
- const riesgo=ms.filter(j=>j.racha>=lim()).sort((a,b)=>b.racha-a.racha).map(j=>j.nombre);
- const inac=mg.filter(j=>j.inac).map(j=>j.nombre);
+ const dia=cerrados.at(-1);
+ if(!dia){$('mg').append(el('p','Todavía no hay días completos para armar los mensajes.'));return}
+ $('r').textContent=`Día ${fd(dia)}`;
+ const ms=miembros([dia]).filter(j=>j.id!=='0'),todos=miembros(cerrados).filter(j=>j.id!=='0'&&j.dias[dia]);
+ const niveles=j=>[1,2,3,4,5].filter(i=>j['h'+i]).map(i=>`L${i}:${j['h'+i]}`).join(' ');
+ const top=ms.filter(j=>j.puntos>0).sort((a,b)=>b.puntos-a.puntos||b.caza-a.caza).slice(0,5)
+  .map((j,i)=>`${i+1}. ${j.nombre} - ${num(j.puntos)} pts (${niveles(j)})`);
+ const dias_=n=>n===1?'1 día':`${n} días`;
+ const peligro=todos.filter(j=>j.racha>=lim()).sort((a,b)=>b.racha-a.racha).map(j=>`${j.nombre} (${dias_(j.racha)})`);
+ const desc=diasG.length?miembrosG([dia]).filter(j=>j.inac).sort((a,b)=>b.ina-a.ina).map(j=>`${j.nombre} (${dias_(j.ina)})`):[];
  const C=[
-  ...correos(`STK - Top cazadores ${rango}:`,top.length?top:['Nadie cazó esta semana.']),
-  ...(mg.length?correos(`STK - Top crecimiento de poder ${rango}:`,crec.length?crec:['Sin datos de poder suficientes.']):[]),
-  ...correos(`Sin cumplir ${lim()}+ días seguidos (meta ${meta()} pts diarios):`,riesgo.length?enLineas(riesgo):['Nadie. ¡Bien hecho!']),
-  ...(mg.length?correos(`Inactivos (${nIna()}+ días sin cazar ni crecer):`,inac.length?enLineas(inac):['Nadie.']):[])];
- $('mg').append(el('p',`Cada cuadro es un correo de máximo 6 líneas, el límite del juego. Haz clic en un cuadro para seleccionarlo y cópialo con Ctrl+C. Usa la meta de caza, los días para bajar y los días de inactividad que tengas puestos arriba.${sem.length<7?` Por ahora solo hay ${sem.length} día(s) completo(s).`:''}`));
+  ...correos(`STK - Top cazadores del ${fd(dia)}:`,top.length?top:['Nadie cazó este día.']),
+  ...(desc.length?correos(`Desconectados ${nIna()}+ días:`,enLineas(desc,2)):[]),
+  ...(peligro.length?correos(`EN PELIGRO DE EXPULSIÓN (${lim()}+ días sin cumplir ${meta()} pts):`,enLineas(peligro,2)):[])];
+ $('mg').append(el('p','Mensajes recomendados para el gremio: copien y peguen.'));
  const w=el('div','','cs');
  C.forEach((l,i)=>{const c=el('div','','c'),t=el('textarea');t.readOnly=true;t.rows=6;t.value=l.join('\n');t.setAttribute('aria-label',`Correo ${i+1}`);
   t.onfocus=()=>t.select();c.append(el('h3',`Correo ${i+1} de ${C.length}`),t);w.append(c)});
